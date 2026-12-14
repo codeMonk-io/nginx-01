@@ -1,0 +1,85 @@
+---
+- name: Setup Nginx web server
+  hosts: webserver
+  gather_facts: true
+  become: true
+
+  tasks:
+    - name: Install Nginx
+      ansible.builtin.apt:
+        name: nginx
+        state: present
+        update_cache: true
+
+    - name: Create website document root
+      ansible.builtin.file:
+        path: /var/www/mywebsite
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Deploy website index page
+      ansible.builtin.copy:
+        dest: /var/www/mywebsite/index.html
+        content: |
+          <html>
+          <body>
+            <h1>Hello Shubham!</h1>
+            <p>Deployed using Ansible.</p>
+          </body>
+          </html>
+        owner: root
+        group: root
+        mode: "0644"
+
+    - name: Change Nginx document root
+      ansible.builtin.lineinfile:
+        path: /etc/nginx/sites-available/default
+        regexp: '^\s*root\s+'
+        line: '    root /var/www/mywebsite;'
+      notify: Reload Nginx
+
+    - name: Configure Nginx website
+      ansible.builtin.copy:
+        dest: /etc/nginx/sites-available/mywebsite
+        owner: root
+        group: root
+        mode: '0644'
+        content: |
+          server {
+              listen 8080;
+              listen [::]:8080;
+
+              server_name _;
+
+              root /var/www/mywebsite;
+              index index.html;
+
+              location / {
+                  try_files $uri $uri/ =404;
+              }
+          }
+      notify: Reload Nginx
+
+    # 6. Enable webs
+    - name: Enable website configuration
+      ansible.builtin.file:
+        src: /etc/nginx/sites-available/mywebsite
+        dest: /etc/nginx/sites-enabled/mywebsite
+        state: link
+        force: true
+      notify: Reload Nginx     
+
+
+    - name: Start and enable Nginx
+      ansible.builtin.systemd:
+        name: nginx
+        state: started
+        enabled: true
+
+  handlers:
+    - name: Reload Nginx
+      ansible.builtin.systemd:
+        name: nginx
+        state: reloaded

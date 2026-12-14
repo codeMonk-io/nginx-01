@@ -1,0 +1,3 @@
+[webserver]
+10.0.1.4 ansible_user=shubham.raj
+
